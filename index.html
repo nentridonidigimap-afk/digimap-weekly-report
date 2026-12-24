@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Digimap Weekly Report — Area Dharma &amp; Nentri</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="app">
+      <!-- Top Bar -->
+      <header class="topbar">
+        <div class="container topbar-inner">
+          <div class="brand">
+            <div class="brand-mark" aria-hidden="true">DW</div>
+            <div>
+              <h1 class="brand-title">Digimap Weekly Report</h1>
+              <p class="brand-sub">Area Dharma &amp; Nentri · OPS, EMS &amp; PNR Store Progress</p>
+            </div>
+          </div>
+
+          <div class="topbar-actions">
+            <span id="loadedCounter" class="counter-pill">0 / 3 file siap</span>
+            <button id="btnExportExcel" class="btn btn-secondary" disabled type="button">
+              <i data-lucide="file-spreadsheet"></i>
+              <span>Export Excel</span>
+            </button>
+            <button id="btnExportPdf" class="btn btn-primary" disabled type="button">
+              <i data-lucide="file-down"></i>
+              <span>Export PDF</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main class="container main-content">
+        <!-- Setup & Upload Row -->
+        <section class="workspace-top" aria-label="Upload file dan pengaturan laporan">
+          <!-- Left: Dropzone + 3 Category Slots -->
+          <div class="card upload-card">
+            <div class="card-head">
+              <div>
+                <span class="eyebrow">LANGKAH 1 · UPLOAD DATA</span>
+                <h2 class="card-title">Masukkan 3 File Progres (OPS, EMS, PNR)</h2>
+              </div>
+              <button id="btnResetAll" class="btn-text" type="button" hidden>
+                <i data-lucide="trash-2"></i>
+                <span>Reset Semua</span>
+              </button>
+            </div>
+
+            <div
+              id="dropzone"
+              class="dropzone"
+              role="button"
+              tabindex="0"
+              aria-label="Klik atau seret 3 file laporan ke sini"
+            >
+              <input
+                id="fileInput"
+                type="file"
+                multiple
+                accept=".xls,.xlsx,.csv,.html,.htm"
+                hidden
+              />
+              <div class="dropzone-icon" aria-hidden="true">
+                <i data-lucide="upload-cloud"></i>
+              </div>
+              <div class="dropzone-copy">
+                <p class="dropzone-title">Seret 3 file ke sini atau <span>pilih dari komputer</span></p>
+                <p class="dropzone-hint">
+                  Mendukung file ekspor <code>.xls</code> / <code>.xlsx</code>. Hanya tabel progres toko di bagian atas yang diambil — detail <em>Data Entry</em> di bawah otomatis diabaikan.
+                </p>
+              </div>
+            </div>
+
+            <div class="slot-grid" id="slotGrid">
+              <div class="slot" data-slot="OPS">
+                <div class="slot-left">
+                  <span class="slot-num">01</span>
+                  <div>
+                    <div class="slot-name">OPS · Open Studio</div>
+                    <div class="slot-meta" id="slotMeta-OPS">Belum di-upload</div>
+                  </div>
+                </div>
+                <button class="slot-remove" data-remove="OPS" type="button" title="Hapus file OPS" hidden>
+                  <i data-lucide="x"></i>
+                </button>
+              </div>
+
+              <div class="slot" data-slot="EMS">
+                <div class="slot-left">
+                  <span class="slot-num">02</span>
+                  <div>
+                    <div class="slot-name">EMS · Coaching</div>
+                    <div class="slot-meta" id="slotMeta-EMS">Belum di-upload</div>
+                  </div>
+                </div>
+                <button class="slot-remove" data-remove="EMS" type="button" title="Hapus file EMS" hidden>
+                  <i data-lucide="x"></i>
+                </button>
+              </div>
+
+              <div class="slot" data-slot="PNR">
+                <div class="slot-left">
+                  <span class="slot-num">03</span>
+                  <div>
+                    <div class="slot-name">PNR · Training Hours</div>
+                    <div class="slot-meta" id="slotMeta-PNR">Belum di-upload</div>
+                  </div>
+                </div>
+                <button class="slot-remove" data-remove="PNR" type="button" title="Hapus file PNR" hidden>
+                  <i data-lucide="x"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Report Header Settings -->
+          <div class="card config-card">
+            <div class="card-head">
+              <div>
+                <span class="eyebrow">LANGKAH 2 · KOP LAPORAN</span>
+                <h2 class="card-title">Identitas PDF &amp; Excel</h2>
+              </div>
+            </div>
+
+            <div class="form-stack">
+              <label class="field">
+                <span class="field-label">Judul Kop Laporan</span>
+                <input
+                  id="inputReportTitle"
+                  class="input"
+                  type="text"
+                  value="Digimap Weekly Report Area Dharma & Nentri"
+                />
+              </label>
+
+              <label class="field">
+                <span class="field-label">Periode Laporan</span>
+                <input
+                  id="inputPeriod"
+                  class="input"
+                  type="text"
+                  placeholder="Contoh: Minggu 4 · Desember 2026"
+                />
+              </label>
+
+              <div class="output-summary">
+                <div class="output-row">
+                  <i data-lucide="file-text"></i>
+                  <span><strong>PDF:</strong> 1 file (Hal. 1 OPS, Hal. 2 EMS, Hal. 3 PNR)</span>
+                </div>
+                <div class="output-row">
+                  <i data-lucide="sheet"></i>
+                  <span><strong>Excel:</strong> 1 file <code>.xlsx</code> berisi 3 sheet rapi</span>
+                </div>
+                <div class="output-row">
+                  <i data-lucide="shield-check"></i>
+                  <span><strong>Privasi:</strong> 100% diproses lokal di browser</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- KPI Strip -->
+        <section class="kpi-grid" id="kpiGrid" aria-label="Ringkasan progres 3 kategori">
+          <!-- Rendered dynamically -->
+        </section>
+
+        <!-- Data Preview Card -->
+        <section class="card table-card" aria-label="Pratinjau progres toko per kategori">
+          <div class="table-header-bar">
+            <div class="tabs" role="tablist" aria-label="Pilih kategori laporan">
+              <button class="tab active" role="tab" aria-selected="true" data-tab="OPS" type="button">
+                <span class="tab-idx">01</span> OPS
+                <span class="tab-dot" id="tabDot-OPS"></span>
+              </button>
+              <button class="tab" role="tab" aria-selected="false" data-tab="EMS" type="button">
+                <span class="tab-idx">02</span> EMS
+                <span class="tab-dot" id="tabDot-EMS"></span>
+              </button>
+              <button class="tab" role="tab" aria-selected="false" data-tab="PNR" type="button">
+                <span class="tab-idx">03</span> PNR
+                <span class="tab-dot" id="tabDot-PNR"></span>
+              </button>
+            </div>
+
+            <div class="table-controls">
+              <div class="search-wrap">
+                <i data-lucide="search"></i>
+                <input
+                  id="searchInput"
+                  class="search-input"
+                  type="search"
+                  placeholder="Cari nama toko atau trainer..."
+                />
+              </div>
+
+              <select id="statusFilter" class="select" aria-label="Filter status">
+                <option value="all">Semua Status</option>
+                <option value="good">Good · Keep it up</option>
+                <option value="attention">Need Attention</option>
+                <option value="bad">Bad · Please improve</option>
+                <option value="zero">Belum ada progres (0%)</option>
+                <option value="none">Tanpa Target (-)</option>
+              </select>
+
+              <select id="sortSelect" class="select" aria-label="Urutkan tabel">
+                <option value="pct-desc" selected>% Tertinggi → Terendah</option>
+                <option value="pct-asc">% Terendah → Tertinggi</option>
+                <option value="store-asc">Nama Toko A → Z</option>
+                <option value="original">Urutan File Asli</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="tableContainer" class="table-container">
+            <!-- Rendered dynamically -->
+          </div>
+        </section>
+      </main>
+
+      <!-- Toast Container -->
+      <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
