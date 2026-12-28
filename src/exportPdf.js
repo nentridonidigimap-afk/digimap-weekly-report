@@ -18,6 +18,11 @@ const CATEGORY_META = {
     label: 'PNR — Training Hours',
     subtitle: 'Komparasi Target vs Delivered & Planning Hours per Toko',
   },
+  SA: {
+    index: '04',
+    label: 'SA Assessment',
+    subtitle: 'Komparasi Progres Tuntas & Rata-Rata Skor SA Assessment per Toko',
+  },
 };
 
 function getStatusColors(statusKey) {
@@ -126,7 +131,7 @@ function drawHeaderAndKpi(doc, data, { reportTitle, periodText }) {
         sub: `dari ${m.total} toko`,
       },
     ];
-  } else {
+  } else if (data.category === 'PNR') {
     kpis = [
       {
         label: 'DELIVERED VS TARGET',
@@ -148,6 +153,31 @@ function drawHeaderAndKpi(doc, data, { reportTitle, periodText }) {
         label: 'BAD / TANPA TARGET',
         value: `${m.bad} / ${m.none}`,
         sub: 'status toko PNR',
+      },
+    ];
+  } else {
+    // SA Assessment
+    kpis = [
+      {
+        label: 'PROGRES TUNTAS',
+        value: formatPercent(s.percent),
+        sub: `${formatNumber(s.doneCount)} / ${formatNumber(s.totalSa)} SA tuntas`,
+        statusKey: s.statusKey,
+      },
+      {
+        label: 'RATA-RATA SKOR',
+        value: `${formatNumber(s.avgPoint, 1)} Poin`,
+        sub: `Rata-rata fase ${formatPercent(s.avgPhase)}`,
+      },
+      {
+        label: 'GOOD / ATTENTION',
+        value: `${m.good} / ${m.attention}`,
+        sub: `dari ${m.total} toko`,
+      },
+      {
+        label: 'BAD / BELUM TUNTAS (0%)',
+        value: `${m.bad} / ${m.zero}`,
+        sub: 'perlu tindak lanjut',
       },
     ];
   }
@@ -278,16 +308,63 @@ function buildTableConfig(data) {
     };
   }
 
-  // PNR
+  if (data.category === 'PNR') {
+    if (data.summary) {
+      const s = data.summary;
+      rows.push([
+        '',
+        s.store,
+        '-',
+        formatHours(s.target),
+        formatHours(s.delivered),
+        formatHours(s.planning),
+        formatPercent(s.percent),
+        s.status,
+      ]);
+      statusKeys.push(s.statusKey);
+    }
+    data.stores.forEach((st, i) => {
+      rows.push([
+        String(i + 1),
+        st.store,
+        st.trainer,
+        formatHours(st.target),
+        formatHours(st.delivered),
+        formatHours(st.planning),
+        formatPercent(st.percent),
+        st.status,
+      ]);
+      statusKeys.push(st.statusKey);
+    });
+
+    return {
+      head: [['#', 'Store', 'Store Trainer', 'Target (Hrs)', 'Delivered', 'Planning', '%', 'Status']],
+      body: rows,
+      statusColIndex: 7,
+      statusKeys,
+      columnStyles: {
+        0: { halign: 'center', cellWidth: 7 },
+        1: { halign: 'left', cellWidth: 53 },
+        2: { halign: 'left', cellWidth: 34 },
+        3: { halign: 'right', cellWidth: 18 },
+        4: { halign: 'right', cellWidth: 16, fontStyle: 'bold' },
+        5: { halign: 'right', cellWidth: 16 },
+        6: { halign: 'right', cellWidth: 12, fontStyle: 'bold' },
+        7: { halign: 'center', cellWidth: 31 },
+      },
+    };
+  }
+
+  // SA Assessment
   if (data.summary) {
     const s = data.summary;
     rows.push([
       '',
       s.store,
-      '-',
-      formatHours(s.target),
-      formatHours(s.delivered),
-      formatHours(s.planning),
+      `${formatNumber(s.jumlahSa)} SA`,
+      formatNumber(s.avgPoint, 1),
+      formatPercent(s.avgPhase),
+      `${formatNumber(s.doneCount)}/${formatNumber(s.totalSa)}`,
       formatPercent(s.percent),
       s.status,
     ]);
@@ -297,10 +374,10 @@ function buildTableConfig(data) {
     rows.push([
       String(i + 1),
       st.store,
-      st.trainer,
-      formatHours(st.target),
-      formatHours(st.delivered),
-      formatHours(st.planning),
+      `${formatNumber(st.jumlahSa)} SA`,
+      formatNumber(st.avgPoint, 1),
+      formatPercent(st.avgPhase),
+      `${formatNumber(st.doneCount)}/${formatNumber(st.totalSa)}`,
       formatPercent(st.percent),
       st.status,
     ]);
@@ -308,25 +385,25 @@ function buildTableConfig(data) {
   });
 
   return {
-    head: [['#', 'Store', 'Store Trainer', 'Target (Hrs)', 'Delivered', 'Planning', '%', 'Status']],
+    head: [['#', 'Nama Store', 'Jml SA', 'Poin', 'Fase', 'Tuntas', '%', 'Status']],
     body: rows,
     statusColIndex: 7,
     statusKeys,
     columnStyles: {
       0: { halign: 'center', cellWidth: 7 },
-      1: { halign: 'left', cellWidth: 53 },
-      2: { halign: 'left', cellWidth: 34 },
-      3: { halign: 'right', cellWidth: 18 },
-      4: { halign: 'right', cellWidth: 16, fontStyle: 'bold' },
-      5: { halign: 'right', cellWidth: 16 },
-      6: { halign: 'right', cellWidth: 12, fontStyle: 'bold' },
-      7: { halign: 'center', cellWidth: 31 },
+      1: { halign: 'left', cellWidth: 'auto' },
+      2: { halign: 'right', cellWidth: 16 },
+      3: { halign: 'right', cellWidth: 13 },
+      4: { halign: 'right', cellWidth: 13 },
+      5: { halign: 'right', cellWidth: 16, fontStyle: 'bold' },
+      6: { halign: 'right', cellWidth: 13, fontStyle: 'bold' },
+      7: { halign: 'center', cellWidth: 32 },
     },
   };
 }
 
 export function exportPdfReport(datasets, { reportTitle, periodText }) {
-  const orderedKeys = ['OPS', 'EMS', 'PNR'].filter((k) => Boolean(datasets[k]));
+  const orderedKeys = ['OPS', 'EMS', 'PNR', 'SA'].filter((k) => Boolean(datasets[k]));
   if (!orderedKeys.length) {
     throw new Error('Belum ada data yang di-upload untuk diekspor ke PDF.');
   }

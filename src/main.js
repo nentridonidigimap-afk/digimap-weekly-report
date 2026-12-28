@@ -4,16 +4,17 @@ import { parseReportFile, formatNumber, formatHours, formatPercent } from './par
 import { exportPdfReport } from './exportPdf.js';
 import { exportExcelReport } from './exportExcel.js';
 
-const CATEGORIES = ['OPS', 'EMS', 'PNR'];
+const CATEGORIES = ['OPS', 'EMS', 'PNR', 'SA'];
 
 const CATEGORY_LABELS = {
   OPS: { num: '01', name: 'OPS · Open Studio', unit: 'sesi' },
   EMS: { num: '02', name: 'EMS · Coaching', unit: 'sesi' },
   PNR: { num: '03', name: 'PNR · Training Hours', unit: 'jam' },
+  SA: { num: '04', name: 'SA Assessment', unit: 'SA' },
 };
 
 const state = {
-  datasets: { OPS: null, EMS: null, PNR: null },
+  datasets: { OPS: null, EMS: null, PNR: null, SA: null },
   activeTab: 'OPS',
   search: '',
   statusFilter: 'all',
@@ -104,8 +105,8 @@ async function handleFiles(fileList) {
 
 function renderSlotsAndControls() {
   const count = CATEGORIES.filter((c) => Boolean(state.datasets[c])).length;
-  loadedCounter.textContent = `${count} / 3 file siap`;
-  loadedCounter.classList.toggle('complete', count === 3);
+  loadedCounter.textContent = `${count} / ${CATEGORIES.length} file siap`;
+  loadedCounter.classList.toggle('complete', count === CATEGORIES.length);
 
   btnExportPdf.disabled = count === 0;
   btnExportExcel.disabled = count === 0;
@@ -154,7 +155,7 @@ function renderKpiCards() {
             <span class="kpi-cat">${meta.num} · ${meta.name}</span>
             <span class="badge none">Menunggu File</span>
           </div>
-          <p class="kpi-empty">Upload file ${cat} untuk melihat ringkasan progres toko.</p>
+          <p class="kpi-empty">Upload file ${cat === 'SA' ? 'SA Assessment' : cat} untuk melihat ringkasan progres toko.</p>
         </button>
       `;
     }
@@ -169,8 +170,10 @@ function renderKpiCards() {
       ratioText = `${formatNumber(s.total)} / ${formatNumber(s.target)} sesi`;
     } else if (cat === 'EMS') {
       ratioText = `${formatNumber(s.actual)} / ${formatNumber(s.target)} sesi`;
-    } else {
+    } else if (cat === 'PNR') {
       ratioText = `${formatHours(s.delivered)} / ${formatHours(s.target)} jam`;
+    } else {
+      ratioText = `${formatNumber(s.doneCount)} / ${formatNumber(s.totalSa)} SA · ${formatNumber(s.avgPoint, 1)} Poin`;
     }
 
     return `
@@ -219,8 +222,8 @@ function sortStores(stores, sortMode) {
       if (aNull) return 1;
       if (bNull) return -1;
       if (b.percent !== a.percent) return b.percent - a.percent;
-      const aVal = a.total ?? a.actual ?? a.delivered ?? 0;
-      const bVal = b.total ?? b.actual ?? b.delivered ?? 0;
+      const aVal = a.total ?? a.actual ?? a.delivered ?? a.doneCount ?? 0;
+      const bVal = b.total ?? b.actual ?? b.delivered ?? b.doneCount ?? 0;
       if (bVal !== aVal) return bVal - aVal;
       return a.store.localeCompare(b.store, 'id');
     });
@@ -232,8 +235,8 @@ function sortStores(stores, sortMode) {
       if (aNull) return 1;
       if (bNull) return -1;
       if (a.percent !== b.percent) return a.percent - b.percent;
-      const aVal = a.total ?? a.actual ?? a.delivered ?? 0;
-      const bVal = b.total ?? b.actual ?? b.delivered ?? 0;
+      const aVal = a.total ?? a.actual ?? a.delivered ?? a.doneCount ?? 0;
+      const bVal = b.total ?? b.actual ?? b.delivered ?? b.doneCount ?? 0;
       if (aVal !== bVal) return aVal - bVal;
       return a.store.localeCompare(b.store, 'id');
     });
@@ -300,11 +303,12 @@ function renderTable() {
   const data = state.datasets[cat];
 
   if (!data) {
+    const label = cat === 'SA' ? 'SA Assessment' : cat;
     tableContainer.innerHTML = `
       <div class="empty-state">
         <i data-lucide="table-2"></i>
-        <h3>Belum ada data ${cat}</h3>
-        <p>Upload file ekspor <strong>${cat}</strong> di area atas untuk melihat progres 43 toko dan mengekspor laporan PDF/Excel.</p>
+        <h3>Belum ada data ${label}</h3>
+        <p>Upload file ekspor <strong>${label}</strong> di area atas untuk melihat progres toko dan mengekspor laporan PDF/Excel.</p>
       </div>
     `;
     createIcons({ icons });
@@ -400,7 +404,7 @@ function renderTable() {
     `
       )
       .join('');
-  } else {
+  } else if (cat === 'PNR') {
     thead = `
       <tr>
         <th class="align-center" style="width:48px">#</th>
@@ -437,6 +441,50 @@ function renderTable() {
         <td class="align-right num">${formatHours(st.target)}</td>
         <td class="align-right num"><strong>${formatHours(st.delivered)}</strong></td>
         <td class="align-right num">${formatHours(st.planning)}</td>
+        <td class="align-right">${renderPercentCell(st.percent, st.statusKey)}</td>
+        <td class="align-center"><span class="badge ${st.statusKey}">${escapeHtml(st.status)}</span></td>
+      </tr>
+    `
+      )
+      .join('');
+  } else {
+    // SA Assessment
+    thead = `
+      <tr>
+        <th class="align-center" style="width:48px">#</th>
+        <th>Nama Store</th>
+        <th class="align-right">Jumlah SA</th>
+        <th class="align-right">Rata-Rata Poin</th>
+        <th class="align-right">Rata-Rata Fase</th>
+        <th class="align-right">SA Tuntas</th>
+        <th class="align-right">Progres Tuntas</th>
+        <th class="align-center">Status</th>
+      </tr>
+    `;
+    if (s) {
+      rowsHtml += `
+        <tr class="summary-row">
+          <td class="align-center">—</td>
+          <td class="store-name">${escapeHtml(s.store)}</td>
+          <td class="align-right num">${formatNumber(s.jumlahSa)} SA</td>
+          <td class="align-right num">${formatNumber(s.avgPoint, 1)}</td>
+          <td class="align-right num">${formatPercent(s.avgPhase)}</td>
+          <td class="align-right num">${formatNumber(s.doneCount)}/${formatNumber(s.totalSa)}</td>
+          <td class="align-right">${renderPercentCell(s.percent, s.statusKey)}</td>
+          <td class="align-center"><span class="badge ${s.statusKey}">${escapeHtml(s.status)}</span></td>
+        </tr>
+      `;
+    }
+    rowsHtml += filtered
+      .map(
+        (st, i) => `
+      <tr>
+        <td class="align-center num" style="color:var(--text-muted)">${i + 1}</td>
+        <td class="store-name">${escapeHtml(st.store)}</td>
+        <td class="align-right num">${formatNumber(st.jumlahSa)} SA</td>
+        <td class="align-right num">${formatNumber(st.avgPoint, 1)}</td>
+        <td class="align-right num">${formatPercent(st.avgPhase)}</td>
+        <td class="align-right num"><strong>${formatNumber(st.doneCount)}/${formatNumber(st.totalSa)}</strong></td>
         <td class="align-right">${renderPercentCell(st.percent, st.statusKey)}</td>
         <td class="align-center"><span class="badge ${st.statusKey}">${escapeHtml(st.status)}</span></td>
       </tr>
@@ -503,7 +551,7 @@ document.querySelectorAll('.slot-remove').forEach((btn) => {
 });
 
 btnResetAll.addEventListener('click', () => {
-  state.datasets = { OPS: null, EMS: null, PNR: null };
+  state.datasets = { OPS: null, EMS: null, PNR: null, SA: null };
   state.search = '';
   state.statusFilter = 'all';
   state.sort = 'pct-desc';

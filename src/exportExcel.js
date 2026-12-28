@@ -23,7 +23,8 @@ function styleStatusCell(cell, statusKey) {
 }
 
 function addCategorySheet(workbook, data, { reportTitle, periodText }) {
-  const sheet = workbook.addWorksheet(data.category, {
+  const sheetName = data.category === 'SA' ? 'SA Assessment' : data.category;
+  const sheet = workbook.addWorksheet(sheetName, {
     views: [{ state: 'frozen', ySplit: 5 }],
     pageSetup: {
       paperSize: 9, // A4
@@ -62,7 +63,7 @@ function addCategorySheet(workbook, data, { reportTitle, periodText }) {
       { header: 'Status', key: 'status', width: 24 },
     ];
     summaryLine = `Progres EMS: ${formatPercent(s.percent)} (${formatNumber(s.actual)} / ${formatNumber(s.target)} sesi)  |  Good: ${m.good}  ·  Need Attention: ${m.attention}  ·  Bad: ${m.bad}  ·  0 Sesi: ${m.zero}`;
-  } else {
+  } else if (data.category === 'PNR') {
     columns = [
       { header: '#', key: 'no', width: 6 },
       { header: 'Store', key: 'store', width: 38 },
@@ -74,6 +75,18 @@ function addCategorySheet(workbook, data, { reportTitle, periodText }) {
       { header: 'Status', key: 'status', width: 22 },
     ];
     summaryLine = `Progres PNR: ${formatPercent(s.percent)} (Delivered ${formatHours(s.delivered)} / Target ${formatHours(s.target)} jam · Planning ${formatHours(s.planning)} jam)  |  Good: ${m.good}  ·  Need Attention: ${m.attention}  ·  Bad: ${m.bad}`;
+  } else {
+    columns = [
+      { header: '#', key: 'no', width: 6 },
+      { header: 'Nama Store', key: 'store', width: 42 },
+      { header: 'Jumlah SA', key: 'jumlahSa', width: 12 },
+      { header: 'Rata-Rata Poin', key: 'avgPoint', width: 15 },
+      { header: 'Rata-Rata Fase', key: 'avgPhase', width: 15 },
+      { header: 'SA Tuntas', key: 'tuntas', width: 13 },
+      { header: 'Progres Tuntas', key: 'percent', width: 15 },
+      { header: 'Status', key: 'status', width: 22 },
+    ];
+    summaryLine = `Progres SA Assessment: ${formatPercent(s.percent)} (${formatNumber(s.doneCount)} / ${formatNumber(s.totalSa)} SA tuntas · Rata-rata ${formatNumber(s.avgPoint, 1)} Poin / ${formatPercent(s.avgPhase)})  |  Good: ${m.good}  ·  Need Attention: ${m.attention}  ·  Bad: ${m.bad}`;
   }
 
   sheet.columns = columns.map((c) => ({ key: c.key, width: c.width }));
@@ -169,12 +182,21 @@ function addCategorySheet(workbook, data, { reportTitle, periodText }) {
       if (typeof row.getCell(5).value === 'number') row.getCell(5).numFmt = '0%';
       row.getCell(3).font = { ...row.getCell(3).font, bold: true };
       row.getCell(5).font = { ...row.getCell(5).font, bold: true };
-    } else {
+    } else if (data.category === 'PNR') {
       [4, 5, 6].forEach((c) => {
         if (typeof row.getCell(c).value === 'number') row.getCell(c).numFmt = '#,##0.#';
       });
       if (typeof row.getCell(7).value === 'number') row.getCell(7).numFmt = '0%';
       row.getCell(5).font = { ...row.getCell(5).font, bold: true };
+      row.getCell(7).font = { ...row.getCell(7).font, bold: true };
+    } else {
+      // SA Assessment
+      if (typeof row.getCell(3).value === 'number') row.getCell(3).numFmt = '#,##0';
+      if (typeof row.getCell(4).value === 'number') row.getCell(4).numFmt = '0.0';
+      if (typeof row.getCell(5).value === 'number') row.getCell(5).numFmt = '0%';
+      if (typeof row.getCell(7).value === 'number') row.getCell(7).numFmt = '0%';
+      row.getCell(6).alignment = { horizontal: 'right', vertical: 'middle' };
+      row.getCell(6).font = { ...row.getCell(6).font, bold: true };
       row.getCell(7).font = { ...row.getCell(7).font, bold: true };
     }
   };
@@ -210,7 +232,7 @@ function addCategorySheet(workbook, data, { reportTitle, periodText }) {
         sum.statusKey,
         true
       );
-    } else {
+    } else if (data.category === 'PNR') {
       appendRow(
         {
           no: '',
@@ -219,6 +241,21 @@ function addCategorySheet(workbook, data, { reportTitle, periodText }) {
           target: sum.target ?? '-',
           delivered: sum.delivered,
           planning: sum.planning,
+          percent: sum.percent !== null ? sum.percent / 100 : '-',
+          status: sum.status,
+        },
+        sum.statusKey,
+        true
+      );
+    } else {
+      appendRow(
+        {
+          no: '',
+          store: sum.store,
+          jumlahSa: sum.jumlahSa,
+          avgPoint: sum.avgPoint,
+          avgPhase: sum.avgPhase !== null ? sum.avgPhase / 100 : '-',
+          tuntas: `${sum.doneCount}/${sum.totalSa}`,
           percent: sum.percent !== null ? sum.percent / 100 : '-',
           status: sum.status,
         },
@@ -260,7 +297,7 @@ function addCategorySheet(workbook, data, { reportTitle, periodText }) {
         false,
         idx
       );
-    } else {
+    } else if (data.category === 'PNR') {
       appendRow(
         {
           no: idx + 1,
@@ -276,12 +313,28 @@ function addCategorySheet(workbook, data, { reportTitle, periodText }) {
         false,
         idx
       );
+    } else {
+      appendRow(
+        {
+          no: idx + 1,
+          store: st.store,
+          jumlahSa: st.jumlahSa,
+          avgPoint: st.avgPoint,
+          avgPhase: st.avgPhase !== null ? st.avgPhase / 100 : '-',
+          tuntas: `${st.doneCount}/${st.totalSa}`,
+          percent: st.percent !== null ? st.percent / 100 : '-',
+          status: st.status,
+        },
+        st.statusKey,
+        false,
+        idx
+      );
     }
   });
 }
 
 export async function exportExcelReport(datasets, { reportTitle, periodText }) {
-  const orderedKeys = ['OPS', 'EMS', 'PNR'].filter((k) => Boolean(datasets[k]));
+  const orderedKeys = ['OPS', 'EMS', 'PNR', 'SA'].filter((k) => Boolean(datasets[k]));
   if (!orderedKeys.length) {
     throw new Error('Belum ada data yang di-upload untuk diekspor ke Excel.');
   }

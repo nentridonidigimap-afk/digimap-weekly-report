@@ -20,12 +20,12 @@
             <div class="brand-mark" aria-hidden="true">DW</div>
             <div>
               <h1 class="brand-title">Digimap Weekly Report</h1>
-              <p class="brand-sub">Area Dharma &amp; Nentri · OPS, EMS &amp; PNR Store Progress</p>
+              <p class="brand-sub">Area Dharma &amp; Nentri · OPS, EMS, PNR &amp; SA Assessment</p>
             </div>
           </div>
 
           <div class="topbar-actions">
-            <span id="loadedCounter" class="counter-pill">0 / 3 file siap</span>
+            <span id="loadedCounter" class="counter-pill">0 / 4 file siap</span>
             <button id="btnExportExcel" class="btn btn-secondary" disabled type="button">
               <i data-lucide="file-spreadsheet"></i>
               <span>Export Excel</span>
@@ -46,7 +46,7 @@
             <div class="card-head">
               <div>
                 <span class="eyebrow">LANGKAH 1 · UPLOAD DATA</span>
-                <h2 class="card-title">Masukkan 3 File Progres (OPS, EMS, PNR)</h2>
+                <h2 class="card-title">Masukkan 4 File Progres (OPS, EMS, PNR, SA Assessment)</h2>
               </div>
               <button id="btnResetAll" class="btn-text" type="button" hidden>
                 <i data-lucide="trash-2"></i>
@@ -59,7 +59,7 @@
               class="dropzone"
               role="button"
               tabindex="0"
-              aria-label="Klik atau seret 3 file laporan ke sini"
+              aria-label="Klik atau seret 4 file laporan ke sini"
             >
               <input
                 id="fileInput"
@@ -72,9 +72,9 @@
                 <i data-lucide="upload-cloud"></i>
               </div>
               <div class="dropzone-copy">
-                <p class="dropzone-title">Seret 3 file ke sini atau <span>pilih dari komputer</span></p>
+                <p class="dropzone-title">Seret 4 file ke sini atau <span>pilih dari komputer</span></p>
                 <p class="dropzone-hint">
-                  Mendukung file ekspor <code>.xls</code> / <code>.xlsx</code>. Hanya tabel progres toko di bagian atas yang diambil — detail <em>Data Entry</em> di bawah otomatis diabaikan.
+                  Mendukung file ekspor <code>.xls</code> / <code>.xlsx</code>. Hanya tabel progres toko yang diambil — detail <em>Data Entry</em> di bawah otomatis diabaikan.
                 </p>
               </div>
             </div>
@@ -118,6 +118,19 @@
                   <i data-lucide="x"></i>
                 </button>
               </div>
+
+              <div class="slot" data-slot="SA">
+                <div class="slot-left">
+                  <span class="slot-num">04</span>
+                  <div>
+                    <div class="slot-name">SA Assessment</div>
+                    <div class="slot-meta" id="slotMeta-SA">Belum di-upload</div>
+                  </div>
+                </div>
+                <button class="slot-remove" data-remove="SA" type="button" title="Hapus file SA Assessment" hidden>
+                  <i data-lucide="x"></i>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -154,11 +167,11 @@
               <div class="output-summary">
                 <div class="output-row">
                   <i data-lucide="file-text"></i>
-                  <span><strong>PDF:</strong> 1 file (Hal. 1 OPS, Hal. 2 EMS, Hal. 3 PNR)</span>
+                  <span><strong>PDF:</strong> 1 file (OPS, EMS, PNR, SA Assessment)</span>
                 </div>
                 <div class="output-row">
                   <i data-lucide="sheet"></i>
-                  <span><strong>Excel:</strong> 1 file <code>.xlsx</code> berisi 3 sheet rapi</span>
+                  <span><strong>Excel:</strong> 1 file <code>.xlsx</code> berisi 4 sheet rapi</span>
                 </div>
                 <div class="output-row">
                   <i data-lucide="shield-check"></i>
@@ -189,6 +202,10 @@
               <button class="tab" role="tab" aria-selected="false" data-tab="PNR" type="button">
                 <span class="tab-idx">03</span> PNR
                 <span class="tab-dot" id="tabDot-PNR"></span>
+              </button>
+              <button class="tab" role="tab" aria-selected="false" data-tab="SA" type="button">
+                <span class="tab-idx">04</span> SA Assessment
+                <span class="tab-dot" id="tabDot-SA"></span>
               </button>
             </div>
 

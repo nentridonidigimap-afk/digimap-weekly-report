@@ -148,7 +148,63 @@ function detectCategory(titleText, headers) {
   ) {
     return 'PNR';
   }
+  if (
+    titleLower.includes('sa asses') ||
+    headerLower.includes('jumlah sa') ||
+    headerLower.includes('progres tuntas') ||
+    headerLower.includes('rata-rata / fase')
+  ) {
+    return 'SA';
+  }
   return null;
+}
+
+function statusFromPercent(percent) {
+  if (percent === null || percent === undefined || !Number.isFinite(percent)) {
+    return { status: '-', statusKey: 'none' };
+  }
+  if (percent >= 100) {
+    return { status: 'Good · Keep it up', statusKey: 'good' };
+  }
+  if (percent >= 50) {
+    return { status: 'Need Attention', statusKey: 'attention' };
+  }
+  return { status: 'Bad · Please improve', statusKey: 'bad' };
+}
+
+function parseSaScoreCell(raw) {
+  const str = String(raw ?? '').trim();
+  if (!str || str === '-') return { avgPoint: null, avgPhase: null };
+
+  // Examples: "9.7 Poin90%", "8.6 Poin 80%", "0.0 Poin0%"
+  const pointMatch = str.match(/([\d.,]+)\s*poin/i);
+  const pctMatch = str.match(/([\d.,]+)\s*%/);
+
+  return {
+    avgPoint: pointMatch ? parseIndoNumber(pointMatch[1]) : parseIndoNumber(str),
+    avgPhase: pctMatch ? parseIndoNumber(pctMatch[1]) : null,
+  };
+}
+
+function parseSaProgressCell(raw) {
+  const str = String(raw ?? '').trim();
+  if (!str || str === '-') return { percent: null, doneCount: 0, totalSa: 0 };
+
+  // Examples: "100% (14/14)", "26% Tuntas (83/325 SA)"
+  const pctMatch = str.match(/([\d.,]+)\s*%/);
+  const ratioMatch = str.match(/(\d+)\s*\/\s*(\d+)/);
+
+  return {
+    percent: pctMatch ? parseIndoNumber(pctMatch[1]) : null,
+    doneCount: ratioMatch ? Number(ratioMatch[1]) : 0,
+    totalSa: ratioMatch ? Number(ratioMatch[2]) : 0,
+  };
+}
+
+function parseSaCountCell(raw) {
+  const str = String(raw ?? '').trim();
+  const match = str.match(/(\d+)/);
+  return match ? Number(match[1]) : 0;
 }
 
 function buildMetrics(stores) {
@@ -161,16 +217,22 @@ function buildMetrics(stores) {
 }
 
 /**
- * Parse one uploaded report file (OPS, EMS, or PNR)
+ * Parse one uploaded report file (OPS, EMS, PNR, or SA Assessment)
  */
 export async function parseReportFile(file) {
   const rows = await extractTopTableRows(file);
 
-  // Locate header row (the row whose first cell is "Store")
-  const headerIdx = rows.findIndex((r) => /^store$/i.test(r[0] || ''));
+  // Locate header row:
+  // - OPS / EMS / PNR: first cell is "Store"
+  // - SA Assessment: cell 0 is "No" and cell 1 contains "Nama Store"
+  const headerIdx = rows.findIndex(
+    (r) =>
+      /^store$/i.test(r[0] || '') ||
+      (/^no$/i.test(r[0] || '') && /nama\s*store/i.test(r[1] || ''))
+  );
   if (headerIdx === -1) {
     throw new Error(
-      `Format kolom "Store" tidak ditemukan di "${file.name}". Pastikan file merupakan export OPS, EMS, atau PNR.`
+      `Format kolom "Store" / "Nama Store" tidak ditemukan di "${file.name}". Pastikan file merupakan export OPS, EMS, PNR, atau SA Assessment.`
     );
   }
 
@@ -180,17 +242,58 @@ export async function parseReportFile(file) {
 
   if (!category) {
     throw new Error(
-      `Kategori file "${file.name}" tidak dikenali (bukan OPS, EMS, atau PNR).`
+      `Kategori file "${file.name}" tidak dikenali (bukan OPS, EMS, PNR, atau SA Assessment).`
     );
   }
 
-  const dataRows = rows.slice(headerIdx + 1).filter((r) => r[0] && r[0].trim().length > 0);
+  const dataRows = rows
+    .slice(headerIdx + 1)
+    .filter((r) => (r[0] && r[0].trim().length > 0) || (r[1] && r[1].trim().length > 0));
 
   let summary = null;
   const stores = [];
 
   for (const r of dataRows) {
-    const storeName = r[0].trim();
+    if (category === 'SA') {
+      const col0 = (r[0] || '').trim();
+      const col1 = (r[1] || '').trim();
+      const isSummary =
+        /^rata-rata keseluruhan/i.test(col0) ||
+        /^rata-rata keseluruhan/i.test(col1) ||
+        /^all stores/i.test(col0) ||
+        /^all stores/i.test(col1);
+
+      const storeName = isSummary ? col0 || col1 : col1;
+      if (!storeName) continue;
+
+      const totalSaFromCol = parseSaCountCell(r[2]);
+      const { avgPoint, avgPhase } = parseSaScoreCell(r[3]);
+      const { percent, doneCount, totalSa } = parseSaProgressCell(r[4]);
+      const finalTotalSa = totalSaFromCol || totalSa;
+      const { status, statusKey } = statusFromPercent(percent);
+
+      const item = {
+        store: storeName,
+        jumlahSa: finalTotalSa,
+        avgPoint: avgPoint ?? 0,
+        avgPhase: avgPhase ?? 0,
+        doneCount,
+        totalSa: finalTotalSa,
+        percent,
+        status,
+        statusKey,
+      };
+
+      if (isSummary) {
+        summary = item;
+      } else {
+        stores.push(item);
+      }
+      continue;
+    }
+
+    const storeName = (r[0] || '').trim();
+    if (!storeName) continue;
     const isSummary = /^all stores/i.test(storeName);
 
     let item;
@@ -256,7 +359,11 @@ export async function parseReportFile(file) {
   return {
     category,
     fileName: file.name,
-    title: titleText || `Komparasi Target vs Aktual ${category}`,
+    title:
+      titleText ||
+      (category === 'SA'
+        ? 'Progres SA Assessment per Toko'
+        : `Komparasi Target vs Aktual ${category}`),
     summary,
     stores,
     metrics: buildMetrics(stores),
